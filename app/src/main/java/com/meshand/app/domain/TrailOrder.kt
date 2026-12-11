@@ -8,6 +8,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 
 /**
  * Puts teammates in the order they are strung out along the trail, relative to you (your radio).
@@ -49,8 +50,15 @@ object TrailOrder {
         fun arrowDegrees(headingDegrees: Double?): Double? =
             bearingDegrees?.let { ((it - (headingDegrees ?: 0.0)) % 360 + 360) % 360 }
 
-        /** Standing still: a known speed that rounds to 0 km/h. */
-        val isStopped: Boolean get() = speedKmh != null && speedKmh < STOPPED_BELOW_KMH
+        /**
+         * Stopped (or nearly): a known speed that, rounded to whole km/h as shown, is at or below
+         * [warnAtKmh] (the user's choice, e.g. 2 km/h).
+         */
+        fun isStopped(warnAtKmh: Int): Boolean = speedKmh != null && speedKmh.roundToInt() <= warnAtKmh
+
+        /** Nothing heard from them (any packet) for more than [threshold], or never. */
+        fun isOutOfCoverage(now: Instant, threshold: Duration): Boolean =
+            node.lastSeen?.let { Duration.between(it, now) > threshold } ?: true
     }
 
     data class Result(
@@ -134,9 +142,6 @@ object TrailOrder {
      * rarely) or gone out of range, so the last speed would mislead.
      */
     val SPEED_MAX_AGE: Duration = Duration.ofMinutes(15)
-
-    /** Speeds below this show as "0 km/h" and mark the rider as stopped. */
-    const val STOPPED_BELOW_KMH = 0.5
 
     /**
      * Speed in km/h from a trail (oldest first): path length from the newest point back to the

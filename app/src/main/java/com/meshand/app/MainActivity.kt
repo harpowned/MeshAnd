@@ -137,6 +137,8 @@ class MainActivity : ComponentActivity() {
                 val allNodes by viewModel.allNodes.collectAsStateWithLifecycle()
                 val floatingTeamList by applicationContext.graph.settings.floatingTeamList.collectAsStateWithLifecycle()
                 val overlayAllowed by applicationContext.graph.overlay.canDraw.collectAsStateWithLifecycle()
+                val outOfCoverageSeconds by applicationContext.graph.settings.outOfCoverageSeconds.collectAsStateWithLifecycle()
+                val stoppedAtKmh by applicationContext.graph.settings.stoppedAtKmh.collectAsStateWithLifecycle()
                 var tab by rememberSaveable { mutableStateOf(Tab.Radio) }
                 // The open conversation on the Chat tab (ChatThread.key), or null for the list.
                 var chatKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -246,6 +248,10 @@ class MainActivity : ComponentActivity() {
                                     overlayAllowed = overlayAllowed,
                                     onFloatingTeamListChange = ::setFloatingTeamList,
                                     onAllowOverlay = ::openOverlaySettings,
+                                    outOfCoverageSeconds = outOfCoverageSeconds,
+                                    onOutOfCoverageSecondsChange = viewModel::setOutOfCoverageSeconds,
+                                    stoppedAtKmh = stoppedAtKmh,
+                                    onStoppedAtKmhChange = viewModel::setStoppedAtKmh,
                                 )
                             } else {
                                 ConnectionScreen(

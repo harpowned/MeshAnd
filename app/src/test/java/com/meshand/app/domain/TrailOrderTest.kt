@@ -8,6 +8,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Duration
 import java.time.Instant
 
 class TrailOrderTest {
@@ -165,8 +166,33 @@ class TrailOrderTest {
         val result = TrailOrder.order(listOf(me, node(2, 41.020), parked), trails, now)
         val byId = (result.ahead + result.behind + result.unplaced).associateBy { it.node.id }
         assertEquals(13.3, byId.getValue(2).speedKmh!!, 0.2)
-        assertFalse(byId.getValue(2).isStopped)
-        assertTrue(byId.getValue(3).isStopped)
+        assertFalse(byId.getValue(2).isStopped(5))
+        assertTrue(byId.getValue(3).isStopped(2))
+    }
+
+    @Test
+    fun `stopped means at or below the chosen speed, as shown`() {
+        fun rider(kmh: Double?) = TrailOrder.Rider(node(2, 41.0), null, null, speedKmh = kmh)
+        assertTrue(rider(0.0).isStopped(2))
+        assertTrue(rider(2.4).isStopped(2)) // shown as "2 km/h"
+        assertFalse(rider(2.5).isStopped(2)) // shown as "3 km/h"
+        assertTrue(rider(2.5).isStopped(3))
+        assertTrue(rider(4.9).isStopped(5))
+        assertFalse(rider(6.0).isStopped(5))
+        assertFalse(rider(null).isStopped(5)) // unknown speed is not "stopped"
+    }
+
+    @Test
+    fun `out of coverage after the threshold without any packet`() {
+        val minute = Duration.ofSeconds(60)
+        fun rider(heardSecondsAgo: Long?) = TrailOrder.Rider(
+            node(2, 41.0).copy(lastSeen = heardSecondsAgo?.let { now.minusSeconds(it) }), null, null,
+        )
+        assertFalse(rider(30).isOutOfCoverage(now, minute))
+        assertFalse(rider(60).isOutOfCoverage(now, minute)) // exactly the threshold: still in
+        assertTrue(rider(61).isOutOfCoverage(now, minute))
+        assertTrue(rider(null).isOutOfCoverage(now, minute)) // never heard
+        assertFalse(rider(250).isOutOfCoverage(now, Duration.ofSeconds(300)))
     }
 
     private fun TrailOrder.Result.gapMeters(id: Long) =

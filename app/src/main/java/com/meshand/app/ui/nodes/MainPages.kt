@@ -48,6 +48,8 @@ import com.meshand.app.domain.model.OsmAndStatus
 import com.meshand.app.domain.model.PhoneGpsStatus
 import com.meshand.app.domain.model.RadioInfo
 import com.meshand.app.domain.model.Pin
+import com.meshand.app.data.settings.AppSettings
+import com.meshand.app.ui.common.ChoiceRow
 import com.meshand.app.ui.common.ColorDot
 import com.meshand.app.ui.common.DistanceBadge
 import com.meshand.app.ui.common.HintText
@@ -97,6 +99,10 @@ fun StatusPage(
     overlayAllowed: Boolean,
     onFloatingTeamListChange: (Boolean) -> Unit,
     onAllowOverlay: () -> Unit,
+    outOfCoverageSeconds: Int,
+    onOutOfCoverageSecondsChange: (Int) -> Unit,
+    stoppedAtKmh: Int,
+    onStoppedAtKmhChange: (Int) -> Unit,
 ) {
     val now = rememberNow()
     LazyColumn(
@@ -112,7 +118,13 @@ fun StatusPage(
                 Text("Team list", style = MaterialTheme.typography.titleMedium)
             }
         }
-        item { FloatingTeamListCard(floatingTeamList, overlayAllowed, onFloatingTeamListChange, onAllowOverlay) }
+        item {
+            FloatingTeamListCard(
+                floatingTeamList, overlayAllowed, onFloatingTeamListChange, onAllowOverlay,
+                outOfCoverageSeconds, onOutOfCoverageSecondsChange,
+                stoppedAtKmh, onStoppedAtKmhChange,
+            )
+        }
         item {
             SectionCard {
                 OverviewRow(
@@ -135,6 +147,10 @@ private fun FloatingTeamListCard(
     allowed: Boolean,
     onChange: (Boolean) -> Unit,
     onAllow: () -> Unit,
+    outOfCoverageSeconds: Int,
+    onOutOfCoverageSecondsChange: (Int) -> Unit,
+    stoppedAtKmh: Int,
+    onStoppedAtKmhChange: (Int) -> Unit,
 ) {
     SectionCard {
         SwitchRow(
@@ -148,6 +164,23 @@ private fun FloatingTeamListCard(
             OutlinedButton(onClick = onAllow) { Text("Allow") }
         } else if (enabled) {
             HintText("Drag its header to move it; tap the header to fold it.")
+        }
+        if (enabled) {
+            Text("Out of coverage after (seconds without a message)", style = MaterialTheme.typography.labelLarge)
+            ChoiceRow(
+                options = AppSettings.OUT_OF_COVERAGE_SECOND_OPTIONS,
+                selected = outOfCoverageSeconds,
+                label = { "$it s" },
+                onSelect = onOutOfCoverageSecondsChange,
+            )
+            HintText("Radios send rarely when nothing changes, so a short time marks quiet teammates too.")
+            Text("Speed in red at or below (stopped)", style = MaterialTheme.typography.labelLarge)
+            ChoiceRow(
+                options = AppSettings.STOPPED_AT_KMH_OPTIONS,
+                selected = stoppedAtKmh,
+                label = { "$it km/h" },
+                onSelect = onStoppedAtKmhChange,
+            )
         }
     }
 }

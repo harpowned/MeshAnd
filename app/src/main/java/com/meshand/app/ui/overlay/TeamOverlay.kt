@@ -63,6 +63,7 @@ import com.meshand.app.domain.model.MeshNode
 import com.meshand.app.domain.model.TrailPoint
 import com.meshand.app.ui.common.ColorDot
 import com.meshand.app.ui.theme.MeshAndTheme
+import com.meshand.app.ui.theme.warning
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -72,6 +73,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -91,6 +93,10 @@ class TeamOverlay(
     private val context: Context,
     private val nodes: StateFlow<List<MeshNode>>,
     private val trails: StateFlow<Map<Long, List<TrailPoint>>>,
+    /** Seconds without any packet before a rider gets the out-of-coverage icon. */
+    private val outOfCoverageSeconds: StateFlow<Int>,
+    /** Speeds at or below this many km/h are shown in red. */
+    private val stoppedAtKmh: StateFlow<Int>,
     wanted: Flow<Boolean>,
     scope: CoroutineScope,
 ) {
@@ -148,7 +154,17 @@ class TeamOverlay(
                         }
                     }
                     val order = remember(all, paths, tick) { TrailOrder.order(all, paths, Instant.now()) }
-                    OverlayCard(order, collapsed, ::onHeaderTouch)
+                    // A finer clock for the out-of-coverage icon, whose threshold can be 30 s.
+                    val now by produceState(Instant.now()) {
+                        while (true) {
+                            delay(5_000)
+                            value = Instant.now()
+                        }
+                    }
+                    val coverageSeconds by outOfCoverageSeconds.collectAsState()
+                    val stoppedAt by stoppedAtKmh.collectAsState()
+                    val coverage = Coverage(now, Duration.ofSeconds(coverageSeconds.toLong()), stoppedAt)
+                    OverlayCard(order, coverage, collapsed, ::onHeaderTouch)
                 }
             }
         }
@@ -228,6 +244,12 @@ class TeamOverlay(
     }
 }
 
+/**
+ * Per-row warning settings: the current time, how long a rider may stay silent before counting as
+ * out of coverage, and the speed (km/h) at or below which they count as stopped.
+ */
+private data class Coverage(val now: Instant, val threshold: Duration, val stoppedAtKmh: Int)
+
 /** A Compose window outside any activity needs its own lifecycle and saved-state owners. */
 private class OverlayOwner : SavedStateRegistryOwner {
     private val registry = LifecycleRegistry(this)
@@ -249,7 +271,12 @@ private class OverlayOwner : SavedStateRegistryOwner {
 @SuppressLint("ClickableViewAccessibility")
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun OverlayCard(order: TrailOrder.Result, collapsed: Boolean, onHeaderTouch: (MotionEvent) -> Boolean) {
+private fun OverlayCard(
+    order: TrailOrder.Result,
+    coverage: Coverage,
+    collapsed: Boolean,
+    onHeaderTouch: (MotionEvent) -> Boolean,
+) {
     val colors = MaterialTheme.colorScheme
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -279,13 +306,13 @@ private fun OverlayCard(order: TrailOrder.Result, collapsed: Boolean, onHeaderTo
                         Text("No teammates heard yet", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     } else {
                         val heading = order.headingDegrees
-                        order.ahead.forEach { RiderRow(it, heading) }
+                        order.ahead.forEach { RiderRow(it, heading, coverage) }
                         YouBar(directionKnown = heading != null)
-                        order.behind.forEach { RiderRow(it, heading) }
+                        order.behind.forEach { RiderRow(it, heading, coverage) }
                         if (order.unplaced.isNotEmpty()) {
                             HorizontalDivider(Modifier.padding(vertical = 2.dp), color = colors.outlineVariant)
                             Text("Not placed", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
-                            order.unplaced.forEach { RiderRow(it, heading) }
+                            order.unplaced.forEach { RiderRow(it, heading, coverage) }
                         }
                     }
                 }
@@ -323,17 +350,18 @@ private fun DirectionArrow(degrees: Double?) {
     }
 }
 
-/** Small km/h text; a stopped rider gets a red pill so they stand out. */
+/** Small km/h text; a stopped (or nearly stopped) rider gets a red pill so they stand out. */
 @Composable
 private fun SpeedText(speed: Double, stopped: Boolean) {
     val colors = MaterialTheme.colorScheme
+    val text = "${speed.roundToInt()} km/h"
     if (stopped) {
         Text(
-            "0 km/h",
+            text,
             modifier = Modifier
                 .background(colors.error, RoundedCornerShape(50))
                 .padding(horizontal = 6.dp, vertical = 1.dp)
-                .semantics { contentDescription = "Stopped" },
+                .semantics { contentDescription = "Stopped, $text" },
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = colors.onError,
@@ -341,7 +369,7 @@ private fun SpeedText(speed: Double, stopped: Boolean) {
         )
     } else {
         Text(
-            "${speed.roundToInt()} km/h",
+            text,
             style = MaterialTheme.typography.labelSmall,
             color = colors.onSurfaceVariant,
             maxLines = 1,
@@ -370,7 +398,7 @@ private fun YouBar(directionKnown: Boolean) {
 }
 
 @Composable
-private fun RiderRow(rider: TrailOrder.Rider, headingDegrees: Double?) {
+private fun RiderRow(rider: TrailOrder.Rider, headingDegrees: Double?, coverage: Coverage) {
     val node = rider.node
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         DirectionArrow(rider.arrowDegrees(headingDegrees))
@@ -382,7 +410,15 @@ private fun RiderRow(rider: TrailOrder.Rider, headingDegrees: Double?) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        rider.speedKmh?.let { speed -> SpeedText(speed, rider.isStopped) }
+        if (rider.isOutOfCoverage(coverage.now, coverage.threshold)) {
+            Icon(
+                painterResource(R.drawable.ic_signal_off),
+                contentDescription = "Out of coverage",
+                modifier = Modifier.size(14.dp),
+                tint = MaterialTheme.colorScheme.warning,
+            )
+        }
+        rider.speedKmh?.let { speed -> SpeedText(speed, rider.isStopped(coverage.stoppedAtKmh)) }
         Text(
             rider.distanceMeters?.let(Geo::formatDistance) ?: "—",
             style = MaterialTheme.typography.labelLarge,

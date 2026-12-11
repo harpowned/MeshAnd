@@ -85,6 +85,24 @@ class AppSettings(context: Context) {
         _floatingTeamList.value = enabled
     }
 
+    /** Seconds without any packet from a teammate before the floating list marks them out of coverage. */
+    private val _outOfCoverageSeconds = MutableStateFlow(prefs.getInt(KEY_OUT_OF_COVERAGE_SECONDS, DEFAULT_OUT_OF_COVERAGE_SECONDS))
+    val outOfCoverageSeconds: StateFlow<Int> = _outOfCoverageSeconds.asStateFlow()
+
+    fun setOutOfCoverageSeconds(seconds: Int) {
+        prefs.edit().putInt(KEY_OUT_OF_COVERAGE_SECONDS, seconds).apply()
+        _outOfCoverageSeconds.value = seconds
+    }
+
+    /** The floating list shows a teammate's speed in red at or below this many km/h (stopped). */
+    private val _stoppedAtKmh = MutableStateFlow(prefs.getInt(KEY_STOPPED_AT_KMH, DEFAULT_STOPPED_AT_KMH))
+    val stoppedAtKmh: StateFlow<Int> = _stoppedAtKmh.asStateFlow()
+
+    fun setStoppedAtKmh(kmh: Int) {
+        prefs.edit().putInt(KEY_STOPPED_AT_KMH, kmh).apply()
+        _stoppedAtKmh.value = kmh
+    }
+
     /** How much history each teammate's trail keeps, in minutes. */
     private val _trailMinutes = MutableStateFlow(prefs.getInt(KEY_TRAIL_MINUTES, DEFAULT_TRAIL_MINUTES))
     val trailMinutes: StateFlow<Int> = _trailMinutes.asStateFlow()
@@ -145,6 +163,12 @@ class AppSettings(context: Context) {
         private const val KEY_SHOW_OWN_RADIO = "show_own_radio_on_map"
         private const val KEY_USE_PHONE_GPS = "use_phone_gps"
         private const val KEY_FLOATING_TEAM_LIST = "floating_team_list"
+        private const val KEY_OUT_OF_COVERAGE_SECONDS = "out_of_coverage_seconds"
+        const val DEFAULT_OUT_OF_COVERAGE_SECONDS = 60
+        val OUT_OF_COVERAGE_SECOND_OPTIONS = listOf(30, 60, 120, 300, 600)
+        private const val KEY_STOPPED_AT_KMH = "stopped_at_kmh"
+        const val DEFAULT_STOPPED_AT_KMH = 2
+        val STOPPED_AT_KMH_OPTIONS = listOf(2, 3, 5)
 
         const val DEFAULT_SILENCE_MINUTES = 60
         val SILENCE_MINUTE_OPTIONS = listOf(0, 15, 30, 60, 120)

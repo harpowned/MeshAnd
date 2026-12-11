@@ -57,6 +57,8 @@ class AppGraph(app: Application) {
         app,
         repository.activeNodes,
         trails.trails,
+        settings.outOfCoverageSeconds,
+        settings.stoppedAtKmh,
         combine(settings.floatingTeamList, client.activeRadio) { on, radio -> on && radio != null },
         scope,
     )

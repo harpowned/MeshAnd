@@ -192,6 +192,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Turning it on may need "Display over other apps" first; MainActivity opens that screen. */
     fun setFloatingTeamList(enabled: Boolean) = graph.settings.setFloatingTeamList(enabled)
 
+    fun setOutOfCoverageSeconds(seconds: Int) = graph.settings.setOutOfCoverageSeconds(seconds)
+
+    fun setStoppedAtKmh(kmh: Int) = graph.settings.setStoppedAtKmh(kmh)
+
     fun showPin(pin: Pin) = osmAnd.showPin(pin)
 
     fun removePin(pin: Pin) = graph.pins.remove(pin.id)
