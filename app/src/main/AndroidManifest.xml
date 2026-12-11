@@ -32,6 +32,10 @@
     <!-- Android 13+: needed to show the connection notification (the service runs without it). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Only for the optional floating team list ("Display over other apps", granted by the user
+         in Android settings when they switch it on). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <!-- Only for the optional "new version available" check against GitHub Releases. -->
     <uses-permission android:name="android.permission.INTERNET" />
 

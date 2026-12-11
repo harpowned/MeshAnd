@@ -76,6 +76,15 @@ class AppSettings(context: Context) {
         _usePhoneGps.value = enabled
     }
 
+    /** Show the team list in a small window over other apps (needs "Display over other apps"). */
+    private val _floatingTeamList = MutableStateFlow(prefs.getBoolean(KEY_FLOATING_TEAM_LIST, false))
+    val floatingTeamList: StateFlow<Boolean> = _floatingTeamList.asStateFlow()
+
+    fun setFloatingTeamList(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_FLOATING_TEAM_LIST, enabled).apply()
+        _floatingTeamList.value = enabled
+    }
+
     /** How much history each teammate's trail keeps, in minutes. */
     private val _trailMinutes = MutableStateFlow(prefs.getInt(KEY_TRAIL_MINUTES, DEFAULT_TRAIL_MINUTES))
     val trailMinutes: StateFlow<Int> = _trailMinutes.asStateFlow()
@@ -135,6 +144,7 @@ class AppSettings(context: Context) {
         private const val KEY_TRAIL_MINUTES = "trail_minutes"
         private const val KEY_SHOW_OWN_RADIO = "show_own_radio_on_map"
         private const val KEY_USE_PHONE_GPS = "use_phone_gps"
+        private const val KEY_FLOATING_TEAM_LIST = "floating_team_list"
 
         const val DEFAULT_SILENCE_MINUTES = 60
         val SILENCE_MINUTE_OPTIONS = listOf(0, 15, 30, 60, 120)

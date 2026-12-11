@@ -15,9 +15,11 @@ import com.meshand.app.data.settings.AppSettings
 import com.meshand.app.data.storage.LocalStore
 import com.meshand.app.data.update.UpdateChecker
 import com.meshand.app.service.MeshConnectionService
+import com.meshand.app.ui.overlay.TeamOverlay
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -50,6 +52,14 @@ class AppGraph(app: Application) {
     val phoneGps = PhoneGpsFeeder(app, settings, client, scope)
     val chat = ChatRepository(app, client, repository.nodes, scope, store)
     val radioInfo = RadioInfoRepository(client, scope)
+    /** Floating team list over other apps, while switched on and a radio is wanted. */
+    val overlay = TeamOverlay(
+        app,
+        repository.activeNodes,
+        trails.trails,
+        combine(settings.floatingTeamList, client.activeRadio) { on, radio -> on && radio != null },
+        scope,
+    )
     private val silenceAlerts = SilenceAlertMonitor(app, settings, repository.activeNodes, client.status)
 
     init {

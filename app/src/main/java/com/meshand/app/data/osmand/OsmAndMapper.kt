@@ -1,9 +1,11 @@
 package com.meshand.app.data.osmand
 
+import com.meshand.app.domain.Geo
 import com.meshand.app.domain.NodeColors
 import com.meshand.app.domain.PositionAge
 import com.meshand.app.domain.model.MeshNode
 import com.meshand.app.domain.model.Pin
+import com.meshand.app.ui.team.TeamMember
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -101,6 +103,29 @@ object OsmAndMapper {
             ),
             stale = false,
         )
+    }
+
+    /** Text and description of OsmAnd's "Meshtastic team" map widget. */
+    data class TeamWidgetText(val text: String, val description: String)
+
+    /** Members shown in the widget; OsmAnd's side widget is one line, so the rest become "+N more". */
+    const val WIDGET_MAX_MEMBERS = 3
+
+    /**
+     * Team members (nearest first, as from `teamMembers()`) as one line for the map widget:
+     * "GIO 350 m · NIN 1.2 km · DAT ?". Short names keep it narrow; "?" means no distance
+     * (either position unknown).
+     */
+    fun teamWidgetText(members: List<TeamMember>): TeamWidgetText {
+        if (members.isEmpty()) return TeamWidgetText("—", "no team")
+        val text = members.take(WIDGET_MAX_MEMBERS).joinToString(" · ") { member ->
+            val node = member.node
+            val name = node.shortName ?: node.longName ?: node.nodeIdHex.takeLast(4)
+            val distance = member.distanceMeters?.let(Geo::formatDistance) ?: "?"
+            "$name $distance"
+        }
+        val more = members.size - WIDGET_MAX_MEMBERS
+        return TeamWidgetText(text, if (more > 0) "+$more more" else "team")
     }
 
     fun isStale(lastSeen: Instant?, now: Instant): Boolean =

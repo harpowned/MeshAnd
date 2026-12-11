@@ -93,6 +93,10 @@ fun StatusPage(
     onOpenTeam: () -> Unit,
     onOpenNodes: () -> Unit,
     onOpenPins: () -> Unit,
+    floatingTeamList: Boolean,
+    overlayAllowed: Boolean,
+    onFloatingTeamListChange: (Boolean) -> Unit,
+    onAllowOverlay: () -> Unit,
 ) {
     val now = rememberNow()
     LazyColumn(
@@ -108,6 +112,7 @@ fun StatusPage(
                 Text("Team list", style = MaterialTheme.typography.titleMedium)
             }
         }
+        item { FloatingTeamListCard(floatingTeamList, overlayAllowed, onFloatingTeamListChange, onAllowOverlay) }
         item {
             SectionCard {
                 OverviewRow(
@@ -120,6 +125,30 @@ fun StatusPage(
             }
         }
         if (radioInfo != null) item { RadioInfoCard(radioInfo, now) }
+    }
+}
+
+/** The switch for the team list floating over other apps, and the Android permission it needs. */
+@Composable
+private fun FloatingTeamListCard(
+    enabled: Boolean,
+    allowed: Boolean,
+    onChange: (Boolean) -> Unit,
+    onAllow: () -> Unit,
+) {
+    SectionCard {
+        SwitchRow(
+            title = "Floating team list",
+            subtitle = "Over every app: riders ahead, you, riders behind, with distances",
+            checked = enabled,
+            onCheckedChange = onChange,
+        )
+        if (enabled && !allowed) {
+            HintText("Android must allow MeshAnd to display over other apps.", color = MaterialTheme.colorScheme.warning)
+            OutlinedButton(onClick = onAllow) { Text("Allow") }
+        } else if (enabled) {
+            HintText("Drag its header to move it; tap the header to fold it.")
+        }
     }
 }
 

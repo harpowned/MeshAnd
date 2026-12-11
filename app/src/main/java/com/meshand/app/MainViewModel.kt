@@ -189,6 +189,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Turning it on needs the location permission first; MainActivity asks for it. */
     fun setUsePhoneGps(enabled: Boolean) = graph.settings.setUsePhoneGps(enabled)
 
+    /** Turning it on may need "Display over other apps" first; MainActivity opens that screen. */
+    fun setFloatingTeamList(enabled: Boolean) = graph.settings.setFloatingTeamList(enabled)
+
     fun showPin(pin: Pin) = osmAnd.showPin(pin)
 
     fun removePin(pin: Pin) = graph.pins.remove(pin.id)

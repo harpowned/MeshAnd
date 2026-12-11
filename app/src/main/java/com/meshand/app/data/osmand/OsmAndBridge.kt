@@ -15,6 +15,7 @@ import com.meshand.app.domain.model.OsmAndStatus
 import com.meshand.app.domain.model.Pin
 import com.meshand.app.domain.model.TrailPoint
 import com.meshand.app.ui.team.TeamActivity
+import com.meshand.app.ui.team.teamMembers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -68,7 +69,7 @@ private const val TAG = "MeshAnd/OsmAnd"
 /**
  * Mirrors mesh nodes onto the OsmAnd map through OsmAnd's AIDL V2 API (`net.osmand.aidlapi`):
  * one custom map layer, one point per node with a known position, updated in place; plus a
- * "Meshtastic team" map widget (group icon + member count) and an OsmAnd side-menu item, both
+ * "Meshtastic team" map widget (group icon + nearest members and their distance) and an OsmAnd side-menu item, both
  * opening [TeamActivity] to list team members and jump to / navigate to them.
  *
  * Trails: a teammate's recent positions are drawn as a GPX track in their colour. It's toggled
@@ -451,20 +452,20 @@ class OsmAndBridge(context: Context) {
     }
 
     /**
-     * The map widget (group icon, number of team members heard) and the side-menu item, both
+     * The map widget (group icon, nearest team members with their distance from our radio) and the side-menu item, both
      * opening [TeamActivity]. Like layers, OsmAnd keeps them in memory only, so they're re-added
      * when an update fails. Runs on [binderDispatcher].
      */
     private fun pushTeamEntryPoints(svc: IOsmAndAidlInterface, nodes: List<MeshNode>) {
-        val members = nodes.count { !it.isOwnNode }
+        val label = OsmAndMapper.teamWidgetText(teamMembers(nodes))
         val widget = AMapWidget(
             WIDGET_ID,
             TEAM_ICON, // menu icon (OsmAnd drawable name)
             "Meshtastic team", // title in OsmAnd's widget settings
             TEAM_ICON, // widget icon, day
             TEAM_ICON, // widget icon, night
-            members.toString(),
-            "team",
+            label.text,
+            label.description,
             WIDGET_ORDER,
             teamIntent(),
         )

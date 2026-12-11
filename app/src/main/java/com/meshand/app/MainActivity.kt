@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
 import android.os.Bundle
+import android.provider.Settings
 import androidx.annotation.DrawableRes
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -100,6 +101,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Switching the floating team list on opens Android's "Display over other apps" screen if needed. */
+    private fun setFloatingTeamList(enabled: Boolean) {
+        viewModel.setFloatingTeamList(enabled)
+        if (enabled && !Settings.canDrawOverlays(this)) openOverlaySettings()
+    }
+
+    private fun openOverlaySettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(
+                this,
+                "Allow it in Android Settings → Apps → MeshAnd → Display over other apps.",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -116,6 +135,8 @@ class MainActivity : ComponentActivity() {
                 val chatChannels by viewModel.chatChannels.collectAsStateWithLifecycle()
                 val chatUnread by viewModel.chatUnread.collectAsStateWithLifecycle()
                 val allNodes by viewModel.allNodes.collectAsStateWithLifecycle()
+                val floatingTeamList by applicationContext.graph.settings.floatingTeamList.collectAsStateWithLifecycle()
+                val overlayAllowed by applicationContext.graph.overlay.canDraw.collectAsStateWithLifecycle()
                 var tab by rememberSaveable { mutableStateOf(Tab.Radio) }
                 // The open conversation on the Chat tab (ChatThread.key), or null for the list.
                 var chatKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -221,6 +242,10 @@ class MainActivity : ComponentActivity() {
                                     onOpenTeam = openTeam,
                                     onOpenNodes = { tab = Tab.Nodes },
                                     onOpenPins = { tab = Tab.Pins },
+                                    floatingTeamList = floatingTeamList,
+                                    overlayAllowed = overlayAllowed,
+                                    onFloatingTeamListChange = ::setFloatingTeamList,
+                                    onAllowOverlay = ::openOverlaySettings,
                                 )
                             } else {
                                 ConnectionScreen(
@@ -319,6 +344,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         viewModel.refreshEnvironment()
         applicationContext.graph.updates.checkIfDue()
+        // Back from Android's "Display over other apps" screen (no callback for it).
+        applicationContext.graph.overlay.refresh()
         // Android refused location in the background; now that we're in front, the service can retry.
         if (applicationContext.graph.phoneGps.status.value == PhoneGpsStatus.NeedsApp) MeshConnectionService.start(this)
     }

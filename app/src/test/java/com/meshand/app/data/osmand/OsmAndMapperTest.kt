@@ -3,6 +3,7 @@ package com.meshand.app.data.osmand
 import com.meshand.app.domain.NodeColors
 import com.meshand.app.domain.model.MeshNode
 import com.meshand.app.domain.model.Pin
+import com.meshand.app.ui.team.TeamMember
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -93,5 +94,30 @@ class OsmAndMapperTest {
         assertEquals("Pin from Giorgi · 11:50:00", spec.typeName)
         assertEquals(NodeColors.colorFor(node()), spec.color)
         assertEquals("Pin from you · 11:50:00", OsmAndMapper.pinSpec(pin.copy(mine = true), null, now, utc).typeName)
+    }
+
+    private fun member(short: String?, distance: Double?, id: Long = 1L, long: String? = null) =
+        TeamMember(node().copy(id = id, shortName = short, longName = long), distance)
+
+    @Test
+    fun `team widget lists members with distance`() {
+        val label = OsmAndMapper.teamWidgetText(listOf(member("GIO", 350.0), member("NIN", 1_234.0), member("DAT", null)))
+        assertEquals("GIO 350 m · NIN 1.2 km · DAT ?", label.text)
+        assertEquals("team", label.description)
+    }
+
+    @Test
+    fun `team widget caps the list and counts the rest`() {
+        val members = (1..5).map { member("N$it", it * 100.0, id = it.toLong()) }
+        val label = OsmAndMapper.teamWidgetText(members)
+        assertEquals("N1 100 m · N2 200 m · N3 300 m", label.text)
+        assertEquals("+2 more", label.description)
+    }
+
+    @Test
+    fun `team widget name fallbacks and empty team`() {
+        assertEquals("Nino 5 m", OsmAndMapper.teamWidgetText(listOf(member(null, 5.0, long = "Nino"))).text)
+        assertEquals("0001 5 m", OsmAndMapper.teamWidgetText(listOf(member(null, 5.0))).text)
+        assertEquals(OsmAndMapper.TeamWidgetText("—", "no team"), OsmAndMapper.teamWidgetText(emptyList()))
     }
 }
